@@ -70,7 +70,7 @@ class EmailService extends WireData implements Module, ConfigurableModule {
 		return [
 			'title' => 'Email Service',
 			'summary' => 'Templated emails with CSS inlining and logging',
-			'version' => '3.0.1',
+			'version' => '3.0.2',
 			'autoload' => true,
 			'singular' => true,
 			'icon' => 'envelope',
@@ -352,7 +352,15 @@ class EmailService extends WireData implements Module, ConfigurableModule {
 	 * @throws WireException
 	 */
 	public function getTemplatePath(): string {
-		return $this->wire('config')->paths->root . $this->normalizeTemplatePath((string) $this->templatePath);
+		$rootPath = $this->wire('config')->paths->root;
+		$path = $rootPath . $this->normalizeTemplatePath((string) $this->templatePath);
+		if (is_dir($path)) return $path;
+
+		// A value from before 2.5.0 the upgrade never converted (see ensureLogSchema()
+		// on lost upgrades), e.g. "email/" relative to /site/templates/
+		$legacy = $this->migrateTemplatePath((string) $this->templatePath);
+		$legacy = str_starts_with($legacy, '/') ? $legacy : $rootPath . $legacy;
+		return is_dir($legacy) ? $legacy : $path;
 	}
 
 	/**
@@ -926,9 +934,8 @@ class EmailService extends WireData implements Module, ConfigurableModule {
 		bool $sent,
 		string $language = ''
 	): void {
-		try {
-			$db = $this->wire('database');
-			$stmt = $db->prepare(
+		$insert = function() use ($to, $from, $subject, $template, $html, $text, $sent, $language): void {
+			$stmt = $this->wire('database')->prepare(
 				"INSERT INTO `" . self::logTable . "`
 				 (`to_email`, `from_email`, `subject`, `template`, `language`, `body_html`, `body_text`, `status`, `created`)
 				 VALUES (:to_email, :from_email, :subject, :template, :language, :body_html, :body_text, :status, :created)"
@@ -944,9 +951,34 @@ class EmailService extends WireData implements Module, ConfigurableModule {
 				':status' => $sent ? 'sent' : 'failed',
 				':created' => time(),
 			]);
+		};
+
+		try {
+			try {
+				$insert();
+			} catch (\PDOException $e) {
+				// An outdated or missing table (e.g. an upgrade ProcessWire never ran): repair it, try once more
+				if (!$this->isLogSchemaError($e)) throw $e;
+				foreach ($this->ensureLogSchema() as $change) {
+					$this->wire('log')->save(self::logName, "writeLogEntry(): $change");
+				}
+				$insert();
+			}
 		} catch (\Exception $e) {
 			$this->wire('log')->save(self::logName, "writeLogEntry() failed: " . $e->getMessage());
 		}
+	}
+
+	/**
+	 * Does the database error mean the log table is missing or lacks a column?
+	 *
+	 * @param \PDOException $e
+	 * @return bool
+	 */
+	protected function isLogSchemaError(\PDOException $e): bool {
+		// 42S02: table not found, 42S22: column not found
+		$state = (string) ($e->errorInfo[0] ?? $e->getCode());
+		return in_array($state, ['42S02', '42S22'], true);
 	}
 
 	/**
@@ -1002,11 +1034,9 @@ class EmailService extends WireData implements Module, ConfigurableModule {
 	 * @throws WireException
 	 */
 	public function ___upgrade($fromVersion, $toVersion): void {
-		$this->createLogTable();
-
 		// < 2.4.0: the log did not store the language
-		if ($this->addLogLanguageColumn()) {
-			$this->message("EmailService: column 'language' added to the email log");
+		foreach ($this->ensureLogSchema() as $change) {
+			$this->message("EmailService: $change");
 		}
 
 		// < 2.1.0: ProcessEmailLog had to be installed manually
@@ -1044,6 +1074,43 @@ class EmailService extends WireData implements Module, ConfigurableModule {
 	 */
 	public function ___uninstall(): void {
 		$this->wire('database')->exec("DROP TABLE IF EXISTS `" . self::logTable . "`;");
+	}
+
+	/**
+	 * Bring the log table to the current schema: create it, add missing columns.
+	 *
+	 * Does not rely on ___upgrade(): ProcessWire only calls it when a module refresh
+	 * sees the version change. If the module files were missing during a refresh, or
+	 * the module cache was empty (e.g. after copying a database), the upgrade is lost.
+	 * So the log repairs itself when writing fails (writeLogEntry()) and when the log
+	 * is opened (ProcessEmailLog::init()).
+	 *
+	 * Only runs DDL when something is missing: CREATE/ALTER TABLE end a running
+	 * database transaction in MySQL, even CREATE TABLE IF NOT EXISTS on an existing table.
+	 *
+	 * @return string[] Description of every change, empty if the table was up to date
+	 */
+	public function ensureLogSchema(): array {
+		if (!$this->logTableExists()) {
+			$this->createLogTable();
+			return ['email log table created'];
+		}
+		return $this->addLogLanguageColumn() ? ["column 'language' added to the email log"] : [];
+	}
+
+	/**
+	 * Does the log table exist? Also sees a TEMPORARY table, unlike SHOW TABLES.
+	 *
+	 * @return bool
+	 */
+	protected function logTableExists(): bool {
+		try {
+			$this->wire('database')->query("SELECT 1 FROM `" . self::logTable . "` LIMIT 0")->closeCursor();
+			return true;
+		} catch (\PDOException $e) {
+			if ($this->isLogSchemaError($e)) return false;
+			throw $e;
+		}
 	}
 
 	/**

@@ -333,8 +333,18 @@ vendor/bin/phpunit
 
 ## Upgrade
 
-When the module files are updated, ProcessWire runs `___upgrade()` automatically (Modules > Refresh):
+When the module files are updated, ProcessWire runs `___upgrade()` automatically (Modules > Refresh).
 
+ProcessWire only notices the version change if its module cache still knows the old version. The upgrade is lost if the module files were missing during a refresh (e.g. a deploy that replaces `site/modules/`, or Composer reinstalling the package) or if the cache came from elsewhere (e.g. a database copied from production). That is why the module does not rely on it for the log table and the template path:
+
+- `send()` and the WireMail hook repair the log table when writing fails because of a missing table or column, and log the change to `email-service`. The mail is then logged on the second try.
+- Opening the email log (`ProcessEmailLog`) repairs the table as well.
+- `$modules->get('EmailService')->ensureLogSchema()` does it by hand and returns the changes. It only runs DDL if something is missing, since `CREATE`/`ALTER TABLE` end a running transaction in MySQL.
+- A template path from before 2.5.0 (`email/`, relative to `/site/templates/`) is still found if the root-relative path does not exist.
+
+Steps of `___upgrade()` per version:
+
+- **3.0.2 / ProcessEmailLog 3.0.1:** The log table and the template path repair themselves (see above), even when ProcessWire never ran the upgrade.
 - **3.0.1:** CC is delivered with WireMailSmtp (`sendSingle`), the log shows the sender actually used, exceptions of the mail module are logged as failed instead of aborting `send()`/`resend()`.
 - **2.7.0:** Optional text wrapper `wrapper.txt.php` for `.txt.php` templates. Without this file nothing changes.
 - **2.6.0:** The option **Composer autoload file** is gone, the upgrade removes the stored value. Emogrifier is only loaded from the project autoloader or from the module's `vendor/`, no longer from `site/vendor/` or a parent directory.

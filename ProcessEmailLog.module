@@ -21,7 +21,7 @@ class ProcessEmailLog extends Process implements Module
 	{
 		return [
 			'title' => 'Email Log',
-			'version' => '3.0.0',
+			'version' => '3.0.1',
 			'summary' => 'Browse sent emails, preview templates and resend.',
 			'icon' => 'envelope',
 			'singular' => true,
@@ -37,6 +37,25 @@ class ProcessEmailLog extends Process implements Module
 			],
 			'requires' => ['EmailService'],
 		];
+	}
+
+	/**
+	 * Repair an outdated log table before the log is shown (see EmailService::ensureLogSchema()).
+	 *
+	 * @throws WireException
+	 */
+	public function init(): void
+	{
+		parent::init();
+		try {
+			/** @var EmailService $emailService */
+			$emailService = $this->wire('modules')->get('EmailService');
+			foreach ($emailService->ensureLogSchema() as $change) {
+				$this->wire('log')->save(EmailService::logName, "ProcessEmailLog: $change");
+			}
+		} catch (\Exception $e) {
+			$this->wire('log')->save(EmailService::logName, "ensureLogSchema() failed: " . $e->getMessage());
+		}
 	}
 
 	/* ***** Overview *** */

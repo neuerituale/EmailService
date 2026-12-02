@@ -292,7 +292,7 @@ final class RegistryAndConfigTest extends TestCase
 
 	public function testModuleVersions(): void
 	{
-		$this->assertSame('3.0.1', EmailService::getModuleInfo()['version']);
-		$this->assertSame('3.0.0', ProcessEmailLog::getModuleInfo()['version']);
+		$this->assertSame('3.0.2', EmailService::getModuleInfo()['version']);
+		$this->assertSame('3.0.1', ProcessEmailLog::getModuleInfo()['version']);
 	}
 }
