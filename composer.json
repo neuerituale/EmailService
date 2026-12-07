@@ -1,20 +1,26 @@
 {
     "name": "nr/emailservice",
     "description": "ProcessWire module for templated emails with CSS inlining and logging",
-    "type": "processwire-module",
-    "keywords": ["processwire", "email", "mail", "templates", "css-inlining"],
+    "type": "pw-module",
+    "keywords": ["processwire", "module", "email", "mail", "templates", "css-inlining"],
+    "homepage": "https://github.com/neuerituale/EmailService",
     "license": "MIT",
+    "authors": [
+        {
+            "name": "Neue Rituale",
+            "email": "code@neuerituale.com",
+            "homepage": "https://neuerituale.com/",
+            "role": "Developer"
+        }
+    ],
     "require": {
         "php": ">=8.0",
-        "composer/installers": "^1.0 || ^2.0",
+        "hari/pw-module": "~1.0",
         "pelago/emogrifier": "^7.0 || ^8.0"
-    },
-    "extra": {
-        "installer-name": "EmailService"
     },
     "config": {
         "allow-plugins": {
-            "composer/installers": true
+            "hari/pw-module": true
         }
     },
     "require-dev": {

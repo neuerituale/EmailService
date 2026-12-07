@@ -28,7 +28,26 @@ The module is available on Packagist: [nr/emailservice](https://packagist.org/pa
 composer require nr/emailservice
 ```
 
-`composer/installers` puts the module into `site/modules/EmailService/`. Emogrifier is installed into the project's `vendor/` and loaded by its autoloader.
+The package has the type `pw-module`, so [`hari/pw-module`](https://packagist.org/packages/hari/pw-module) installs it into `site/modules/`. Emogrifier is installed into the project's `vendor/` and loaded by its autoloader.
+
+`hari/pw-module` derives the folder name from the package name (`emailservice` → `Emailservice`). Map the package to the correct folder name `EmailService` in the project's `composer.json`, and allow the plugin:
+
+```json
+{
+    "config": {
+        "allow-plugins": {
+            "hari/pw-module": true
+        }
+    },
+    "extra": {
+        "pw-module-names": {
+            "nr/emailservice": "EmailService"
+        }
+    }
+}
+```
+
+`extra.pw-module-names` and `extra.pw-install-path` (for ProcessWire in a subfolder, e.g. `"api"`) come from the fork [neuerituale/pwmoduleinstaller](https://github.com/neuerituale/pwmoduleinstaller).
 
 ### Option B: copy the module folder
 
@@ -344,6 +363,7 @@ ProcessWire only notices the version change if its module cache still knows the 
 
 Steps of `___upgrade()` per version:
 
+- **3.0.3:** Composer package type `pw-module` (installed by `hari/pw-module`) instead of `processwire-module`. No upgrade step; in projects map `nr/emailservice` to `EmailService` via `extra.pw-module-names`.
 - **3.0.2 / ProcessEmailLog 3.0.1:** The log table and the template path repair themselves (see above), even when ProcessWire never ran the upgrade.
 - **3.0.1:** CC is delivered with WireMailSmtp (`sendSingle`), the log shows the sender actually used, exceptions of the mail module are logged as failed instead of aborting `send()`/`resend()`.
 - **2.7.0:** Optional text wrapper `wrapper.txt.php` for `.txt.php` templates. Without this file nothing changes.
