@@ -70,7 +70,7 @@ class EmailService extends WireData implements Module, ConfigurableModule {
 		return [
 			'title' => 'Email Service',
 			'summary' => 'Templated emails with CSS inlining and logging',
-			'version' => '3.0.3',
+			'version' => '3.0.4',
 			'autoload' => true,
 			'singular' => true,
 			'icon' => 'envelope',
@@ -510,7 +510,7 @@ class EmailService extends WireData implements Module, ConfigurableModule {
 	/**
 	 * Send a templated email.
 	 *
-	 * @param array $options {to, from, fromName, subject, template, data, cc, bcc, language}
+	 * @param array $options {to, from, fromName, replyTo, subject, template, data, cc, bcc, language}
 	 * @return bool True if the email was sent successfully
 	 * @throws WireException
 	 */
@@ -524,6 +524,7 @@ class EmailService extends WireData implements Module, ConfigurableModule {
 			'data' => [],
 			'cc' => '',
 			'bcc' => '',
+			'replyTo' => '',
 			'language' => null,
 		];
 		$options = array_merge($defaults, $options);
@@ -550,6 +551,7 @@ class EmailService extends WireData implements Module, ConfigurableModule {
 		$sent = $this->sendMail($mail, $to, function(WireMail $mail) use ($options, $html, $text) {
 			$mail->to($options['to']);
 			$mail->from($options['from'], $options['fromName']);
+			if ($options['replyTo']) $mail->replyTo($options['replyTo']);
 			$mail->subject($options['subject']);
 			$mail->bodyHTML($html);
 			$mail->body($text);

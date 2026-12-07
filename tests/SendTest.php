@@ -62,6 +62,27 @@ final class SendTest extends TestCase
 		$this->assertEqualsWithDelta(time(), (int) $rows[0]['created'], 5);
 	}
 
+	public function testReplyToOptionSetsReplyTo(): void
+	{
+		$this->service()->send([
+			'to' => 'ada@phpunit.test',
+			'replyTo' => 'visitor@phpunit.test',
+			'template' => 'basic',
+			'data' => ['name' => 'Ada'],
+		]);
+
+		$mail = $this->sentMails[0];
+		$this->assertSame('visitor@phpunit.test', $mail->get('replyTo'));
+		$this->assertSame('sender@example.test', $mail->from, 'The sender is not replaced by replyTo.');
+	}
+
+	public function testWithoutReplyToNoReplyToIsSet(): void
+	{
+		$this->service()->send(['to' => 'ada@phpunit.test', 'template' => 'basic', 'data' => ['name' => 'Ada']]);
+
+		$this->assertSame('', (string) $this->sentMails[0]->get('replyTo'));
+	}
+
 	public function testSubjectOptionIsUsedForMailAndDataWinsInTemplate(): void
 	{
 		// the subject option is used for the mail

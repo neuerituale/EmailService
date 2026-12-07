@@ -202,6 +202,7 @@ $sent = $emailService->send([
 | `data` | array | Data for template and wrapper |
 | `from` | string | Sender, fallback: configuration or `$config->adminEmail` |
 | `fromName` | string | Sender name |
+| `replyTo` | string | Reply-To address, e.g. the address entered in a contact form (the sender stays a domain address) |
 | `cc` | string\|array | CC recipients, comma-separated or as array. Invalid addresses are dropped. |
 | `bcc` | string\|array | BCC recipients, like `cc` |
 | `language` | Language\|int\|string | Language (object, ID or name) to render in. Default: current user language |
@@ -363,6 +364,7 @@ ProcessWire only notices the version change if its module cache still knows the 
 
 Steps of `___upgrade()` per version:
 
+- **3.0.4:** Option `replyTo` for `send()`. No upgrade step.
 - **3.0.3:** Composer package type `pw-module` (installed by `hari/pw-module`) instead of `processwire-module`. No upgrade step; in projects map `nr/emailservice` to `EmailService` via `extra.pw-module-names`.
 - **3.0.2 / ProcessEmailLog 3.0.1:** The log table and the template path repair themselves (see above), even when ProcessWire never ran the upgrade.
 - **3.0.1:** CC is delivered with WireMailSmtp (`sendSingle`), the log shows the sender actually used, exceptions of the mail module are logged as failed instead of aborting `send()`/`resend()`.
